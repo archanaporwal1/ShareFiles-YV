@@ -4,6 +4,12 @@ on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      generate_keystore:
+        description: 'Generate upload keystore & Base64 artifact if KEYSTORE_BASE64 secret is empty (requires STORE_PASSWORD & KEY_PASSWORD secrets)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-android:
@@ -30,12 +36,52 @@ jobs:
           SIGNALING_URL: ${{ secrets.SIGNALING_URL }}
         run: python3 scripts/inject_env.py
 
-      - name: Decode Upload Keystore from Base64 Secret
-        if: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      - name: Prepare Release Signing Keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          GENERATE_KEYSTORE: ${{ inputs.generate_keystore }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > my-upload-key.jks
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > my-upload-key.jks
+            echo "HAS_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+            echo "GENERATED_NEW_KEYSTORE=false" >> "$GITHUB_ENV"
+          elif [ "$GENERATE_KEYSTORE" = "true" ]; then
+            if [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_PASSWORD" ]; then
+              echo "::error::Set STORE_PASSWORD and KEY_PASSWORD (min 6 chars) in GitHub Secrets before running generate_keystore."
+              exit 1
+            fi
+            if [ ${#STORE_PASSWORD} -lt 6 ] || [ ${#KEY_PASSWORD} -lt 6 ]; then
+              echo "::error::STORE_PASSWORD and KEY_PASSWORD must each be at least 6 characters."
+              exit 1
+            fi
+            keytool -genkeypair -noprompt -v \
+              -keystore my-upload-key.jks \
+              -alias upload \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ShareFiles-YV, OU=Mobile, O=YourView, L=IN, S=IN, C=IN" \
+              -storepass:env STORE_PASSWORD \
+              -keypass:env KEY_PASSWORD
+            base64 -w 0 my-upload-key.jks > keystore-base64.txt
+            echo "::add-mask::$(cat keystore-base64.txt)"
+            echo "HAS_RELEASE_SIGNING=true" >> "$GITHUB_ENV"
+            echo "GENERATED_NEW_KEYSTORE=true" >> "$GITHUB_ENV"
+          else
+            echo "Release signing secrets not configured; building Debug APK only."
+            echo "HAS_RELEASE_SIGNING=false" >> "$GITHUB_ENV"
+            echo "GENERATED_NEW_KEYSTORE=false" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload One-Time Keystore Backup Artifact
+        if: env.GENERATED_NEW_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: keystore-base64-save-and-delete-run
+          retention-days: 1
+          path: |
+            my-upload-key.jks
+            keystore-base64.txt
 
       - name: Grant Gradle Wrapper Execute Permission
         run: chmod +x ./gradlew
@@ -44,7 +90,7 @@ jobs:
         run: ./gradlew assembleDebug
 
       - name: Build Signed Release AAB & APK
-        if: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+        if: env.HAS_RELEASE_SIGNING == 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -55,6 +101,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: sharefiles-yv-builds
+          if-no-files-found: warn
           path: |
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
