@@ -1,0 +1,12 @@
+{
+  "name": "sharefiles-yv-signaling",
+  "version": "1.0.0",
+  "description": "Lightweight WebSocket (WSS 443) signaling server with 6-digit room pairing and corporate heartbeat keep-alive for ShareFiles-YV",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

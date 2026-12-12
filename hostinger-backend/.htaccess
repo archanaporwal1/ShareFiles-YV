@@ -1,0 +1,42 @@
+# ShareFiles-YV Hostinger public_html .htaccess
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteBase /
+
+    # Enforce HTTPS for WebRTC, Share Target API, and File System Access API
+    RewriteCond %{HTTPS} !=on
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+    # Never rewrite PHP API endpoints
+    RewriteRule ^api/ - [L]
+
+    # Serve existing static files directly (JS, CSS, HTML, manifest.json, sw.js, assets)
+    RewriteCond %{REQUEST_FILENAME} -f [OR]
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # SPA fallback for PWA routes (/send, /history, etc.)
+    RewriteRule ^ /index.html [L]
+</IfModule>
+
+# Security headers for Hostinger shared hosting
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>
+
+# Protect sensitive config and SQL schema files from HTTP access
+<FilesMatch "^(config\.php|config\.local\.php|config\.local\.example\.php|schema\.sql)$">
+    Require all denied
+</FilesMatch>
+
+# Ensure Service Worker updates immediately on Hostinger
+<Files "sw.js">
+    <IfModule mod_headers.c>
+        Header set Cache-Control "no-cache, no-store, must-revalidate"
+        Header set Service-Worker-Allowed "/"
+    </IfModule>
+</Files>

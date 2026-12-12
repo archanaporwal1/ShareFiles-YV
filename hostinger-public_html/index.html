@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#070D1F" />
+  <meta name="description" content="ShareFiles-YV: Zero-account end-to-end encrypted P2P file sharing across LAN, mobile data, and strict corporate Wi-Fi." />
+  <title>ShareFiles-YV • Fast Encrypted P2P File Sharing</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/icon.svg" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <!-- Welcome Onboarding Overlay (auto-skipped if ?room= or ?shared=true) -->
+  <section id="welcomeView" class="welcome-backdrop">
+    <div class="welcome-card">
+      <div class="welcome-top">
+        <div class="brand-lockup">
+          <img src="/assets/icon.svg" alt="ShareFiles-YV" class="logo-lg" />
+          <div>
+            <h1>ShareFiles-YV</h1>
+            <p class="muted">Cross-Platform Hybrid File Transfer</p>
+          </div>
+        </div>
+        <button id="welcomeThemeBtn" class="icon-btn" type="button" aria-label="Toggle dark or light theme">
+          <span class="theme-icon">☀</span>
+        </button>
+      </div>
+
+      <p class="welcome-lead">
+        Send photos, videos, APKs, folders, documents, and links in original quality between Android and browsers—with zero login, zero cloud storage, and zero ads.
+      </p>
+
+      <div class="tier-grid">
+        <article class="tier-card">
+          <span class="tier-pill mint">Tier 1 • LAN Direct</span>
+          <p>Local Wi-Fi &amp; 1-tap hotspot transfers with self-signed TLS pinning.</p>
+        </article>
+        <article class="tier-card">
+          <span class="tier-pill sky">Tier 2 • Cross-Network</span>
+          <p>Instant 6-digit Room PIN &amp; QR pairing across Wi-Fi and 4G/5G.</p>
+        </article>
+        <article class="tier-card">
+          <span class="tier-pill violet">Tier 3 • Firewall Bypass</span>
+          <p>DTLS encrypted WebRTC DataChannel with TCP/TLS 443 TURN relay.</p>
+        </article>
+      </div>
+
+      <button id="enterWorkspaceBtn" class="btn-gradient full-width" type="button">
+        Enter Transfer Workspace
+      </button>
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div id="workspaceView" class="shell hidden">
+    <header class="topbar">
+      <div class="brand-lockup">
+        <img src="/assets/icon.svg" alt="ShareFiles-YV" class="logo-sm" />
+        <div>
+          <div class="brand-title-row">
+            <strong>ShareFiles-YV</strong>
+            <span id="connectionBadge" class="badge hidden">P2P Internet</span>
+          </div>
+          <div id="statusText" class="status-line">Idle • Ready to pair</div>
+        </div>
+      </div>
+
+      <nav class="nav-pills" aria-label="Primary navigation">
+        <button class="nav-btn active" data-tab="transfer" type="button">Pair &amp; Share</button>
+        <button class="nav-btn" data-tab="history" type="button">History</button>
+        <button class="nav-btn" data-tab="guide" type="button">Guide &amp; Legal</button>
+        <button id="themeToggleBtn" class="icon-btn" type="button" aria-label="Toggle theme">
+          <span class="theme-icon">☀</span>
+        </button>
+      </nav>
+    </header>
+
+    <main class="container">
+      <!-- Received Text / URL Banner -->
+      <div id="receivedSnippetBanner" class="banner hidden">
+        <div class="banner-body">
+          <span class="banner-label">Received Text / URL</span>
+          <p id="receivedSnippetText" class="snippet-output"></p>
+        </div>
+        <div class="banner-actions">
+          <button id="copySnippetBtn" class="btn-primary btn-sm" type="button">Copy</button>
+          <button id="closeSnippetBtn" class="btn-ghost btn-sm" type="button">Dismiss</button>
+        </div>
+      </div>
+
+      <!-- Tab: Transfer -->
+      <section id="tab-transfer" class="tab-panel active">
+        <div class="grid-two">
+          <!-- Left Card: Pairing & QR -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Instant Pairing</h2>
+              <button id="toggleServerBtn" class="btn-ghost btn-sm" type="button">Server Settings</button>
+            </div>
+
+            <div class="field-group">
+              <label for="aliasInput">Your Browser Alias</label>
+              <input id="aliasInput" type="text" maxlength="48" value="Web Browser Peer" placeholder="Enter visible device name" />
+            </div>
+
+            <div class="field-group">
+              <div class="label-row">
+                <label for="roomCodeInput">6-Digit Room PIN</label>
+                <button id="newPinBtn" class="link-btn" type="button">Generate New PIN</button>
+              </div>
+              <div class="pin-row">
+                <input id="roomCodeInput" class="pin-input" type="text" inputmode="numeric" maxlength="6" placeholder="000000" />
+                <button id="connectBtn" class="btn-primary" type="button">Connect</button>
+                <button id="leaveBtn" class="btn-danger hidden" type="button">Leave</button>
+              </div>
+              <div class="action-row">
+                <button id="copyPinBtn" class="btn-outline flex-1" type="button">Copy PIN</button>
+                <button id="copyLinkBtn" class="btn-outline flex-1" type="button">Copy Share Link</button>
+              </div>
+            </div>
+
+            <div class="qr-box">
+              <canvas id="qrCanvas" width="192" height="192" aria-label="QR pairing code"></canvas>
+              <p class="qr-caption">Scan from ShareFiles-YV Android App</p>
+            </div>
+
+            <div id="serverPanel" class="server-panel hidden">
+              <label for="apiBaseInput">Hostinger PHP Backend URL</label>
+              <input id="apiBaseInput" type="url" placeholder="https://your-hostinger-domain.com" />
+              <div class="server-actions">
+                <button id="healthCheckBtn" class="btn-secondary btn-sm" type="button">Test /api/health.php</button>
+                <span id="healthOutput" class="muted small"></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Card: Dropzone & Queue -->
+          <div id="dropZone" class="card drop-card">
+            <div class="card-head">
+              <h2>Files, Folders &amp; Text Queue</h2>
+            </div>
+
+            <div class="picker-row">
+              <label class="picker-btn">
+                <span>+ Select Files</span>
+                <input id="fileInput" type="file" multiple hidden />
+              </label>
+              <label class="picker-btn">
+                <span>+ Zip Folder</span>
+                <input id="folderInput" type="file" webkitdirectory directory multiple hidden />
+              </label>
+            </div>
+
+            <div class="drop-hint">Drag &amp; drop files anywhere inside this panel</div>
+
+            <div class="field-group">
+              <label for="textSnippetInput">Optional Text or Link Snippet</label>
+              <textarea id="textSnippetInput" rows="3" placeholder="Paste text, notes, or URLs to send alongside files..."></textarea>
+            </div>
+
+            <div id="queueHeader" class="queue-header hidden">
+              <span id="queueCountText" class="muted small">0 items</span>
+              <button id="clearQueueBtn" class="link-btn danger-text" type="button">Clear Queue</button>
+            </div>
+            <ul id="stagedList" class="staged-list"></ul>
+
+            <div id="progressBox" class="progress-box hidden">
+              <div class="progress-meta">
+                <span id="progressFileName">Transferring...</span>
+                <span id="progressStats" class="mono">0.00 MB/s</span>
+              </div>
+              <div class="progress-track">
+                <div id="progressBar" class="progress-fill"></div>
+              </div>
+            </div>
+
+            <button id="sendBtn" class="btn-gradient full-width" type="button" disabled>
+              Pair via PIN or QR to Send
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab: History -->
+      <section id="tab-history" class="tab-panel">
+        <div class="card">
+          <div class="card-head">
+            <h2>Local Transfer History (IndexedDB)</h2>
+            <button id="clearHistoryBtn" class="link-btn danger-text" type="button">Clear History</button>
+          </div>
+          <p id="historyEmpty" class="muted center-pad">No transfers recorded in this browser yet.</p>
+          <ul id="historyList" class="history-list"></ul>
+        </div>
+      </section>
+
+      <!-- Tab: Guide & Legal -->
+      <section id="tab-guide" class="tab-panel">
+        <div class="card guide-stack">
+          <div>
+            <h2>How 3-Tier Cross-Network Sharing Works</h2>
+            <p class="muted">
+              Same-network devices connect directly at full Wi-Fi speed. Across different Wi-Fi networks, 4G/5G mobile data, or corporate firewalls, ShareFiles-YV negotiates a DTLS-encrypted WebRTC DataChannel over HTTPS port 443 and falls back to ephemeral TURN relay credentials when peer UDP is blocked.
+            </p>
+          </div>
+          <div>
+            <h2>Privacy &amp; Zero-Storage Policy</h2>
+            <p class="muted">
+              Zero accounts, zero analytics, zero ads, and zero cloud file storage. Pairing metadata in MySQL auto-expires after 5 minutes and never touches your transferred files.
+            </p>
+          </div>
+          <div class="legal-links">
+            <a href="/privacy.html">Privacy Policy</a>
+            <a href="/terms.html">Terms of Use</a>
+            <a href="mailto:yourview.in@gmail.com">Support: yourview.in@gmail.com</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>ShareFiles-YV • Package: <code>in.sharefiles.yourview</code></span>
+      <span><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a> · <a href="mailto:yourview.in@gmail.com">yourview.in@gmail.com</a></span>
+    </footer>
+  </div>
+
+  <!-- Incoming Offer Consent Modal -->
+  <div id="offerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="offerTitle">
+    <div class="modal-card">
+      <h3 id="offerTitle">Incoming Transfer</h3>
+      <p id="offerSender" class="muted small"></p>
+      <div id="offerSnippetBox" class="snippet-box hidden"></div>
+      <ul id="offerFileList" class="offer-files"></ul>
+      <div class="modal-actions">
+        <button id="declineOfferBtn" class="btn-outline" type="button">Decline</button>
+        <button id="acceptOfferBtn" class="btn-primary" type="button">Accept</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

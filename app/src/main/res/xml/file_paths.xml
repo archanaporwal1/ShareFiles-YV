@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path
+        name="downloads"
+        path="Download/ShareFiles-YV/" />
+    <files-path
+        name="internal_received"
+        path="received/" />
+    <cache-path
+        name="temp_zips"
+        path="zips/" />
+</paths>

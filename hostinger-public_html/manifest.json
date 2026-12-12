@@ -1,0 +1,34 @@
+{
+  "name": "ShareFiles-YV",
+  "short_name": "ShareFiles-YV",
+  "description": "Zero-account encrypted file sharing across LAN, Hotspot, and Enterprise WebRTC 443.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#070D1F",
+  "theme_color": "#06D6A0",
+  "icons": [
+    {
+      "src": "/assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "share_target": {
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "files",
+          "accept": ["*/*"]
+        }
+      ]
+    }
+  }
+}

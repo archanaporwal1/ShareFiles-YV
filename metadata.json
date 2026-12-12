@@ -1,0 +1,6 @@
+{
+  "name": "ShareFiles-YV",
+  "description": "Cross-platform resilient file sharing across home Wi-Fi, hotspots, and corporate networks with LAN, QR/IP, and WebRTC over port 443.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
