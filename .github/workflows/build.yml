@@ -83,6 +83,21 @@ jobs:
             my-upload-key.jks
             keystore-base64.txt
 
+      - name: Prepare Debug Keystore
+        run: |
+          if [ ! -f debug.keystore ]; then
+            if [ -f debug.keystore.base64 ]; then
+              tr -d '\r\n' < debug.keystore.base64 | base64 --decode > debug.keystore
+            else
+              keytool -genkeypair -noprompt \
+                -keystore debug.keystore \
+                -alias androiddebugkey \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=Android Debug,O=Android,C=US" \
+                -storepass android -keypass android
+            fi
+          fi
+
       - name: Grant Gradle Wrapper Execute Permission
         run: chmod +x ./gradlew
 
