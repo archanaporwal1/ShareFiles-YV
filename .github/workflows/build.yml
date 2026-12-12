@@ -8,6 +8,8 @@ on:
 jobs:
   build-android:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout Repository
@@ -109,6 +111,24 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew bundleRelease assembleRelease
 
+      - name: Package Hostinger public_html ZIP
+        run: |
+          python3 - << 'EOF'
+          import os, zipfile
+          root = "hostinger-public_html"
+          with zipfile.ZipFile("hostinger-public_html.zip", "w", zipfile.ZIP_DEFLATED) as zf:
+              for dirpath, _, filenames in os.walk(root):
+                  for name in filenames:
+                      full = os.path.join(dirpath, name)
+                      zf.write(full, os.path.relpath(full, root))
+          EOF
+
+      - name: Upload Hostinger public_html Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hostinger-public-html
+          path: hostinger-public_html.zip
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -118,3 +138,23 @@ jobs:
             app/build/outputs/apk/debug/*.apk
             app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
+
+      - name: Publish GitHub Release (APK, AAB & public_html ZIP)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          FILES=("hostinger-public_html.zip")
+          shopt -s nullglob
+          for f in app/build/outputs/apk/debug/*.apk app/build/outputs/apk/release/*.apk app/build/outputs/bundle/release/*.aab; do
+            FILES+=("$f")
+          done
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" --clobber "${FILES[@]}"
+          else
+            gh release create "$TAG" \
+              --target "$GITHUB_SHA" \
+              --title "ShareFiles-YV $TAG" \
+              --notes "Includes Android APK/AAB builds and standalone hostinger-public_html.zip (upload and extract directly inside Hostinger public_html/)." \
+              "${FILES[@]}"
+          fi
